@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>参数化家具工坊 · Three.js</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080a0f;--bg2:#0e1118;--bg3:#131720;--bg4:#181d28;
+  --border:#1e2535;--border2:#252e42;
+  --text:#c8cede;--text2:#7a8399;--text3:#3d4560;
+  --amber:#f0a840;--amber-dim:#2a2010;--amber2:#ffbe5c;
+  --teal:#3ec9bf;--teal-dim:#0d2422;
+  --violet:#9b7ff0;--violet-dim:#160f2a;
+  --green:#3dbb6e;--red:#e05252;
+  --font-d:'Syne',sans-serif;--font-m:'JetBrains Mono',monospace;--font-b:'Noto Sans SC',sans-serif;
+}
+html,body{height:100%;overflow:hidden}
+body{display:flex;background:var(--bg);color:var(--text);font-family:var(--font-b)}
+
+/* ── Sidebar ── */
+#sidebar{
+  width:340px;flex-shrink:0;height:100vh;overflow-y:auto;overflow-x:hidden;
+  background:var(--bg);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+#sidebar::-webkit-scrollbar{width:4px}
+#sidebar::-webkit-scrollbar-track{background:transparent}
+#sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ── Viewport ── */
+#viewport{flex:1;position:relative;overflow:hidden}
+#canvas{display:block;width:100%;height:100%}
+
+/* ── Header ── */
+.sidebar-head{
+  padding:22px 20px 16px;
+  background:linear-gradient(180deg,#0d1018 0%,transparent 100%);
+  position:sticky;top:0;z-index:10;
+  border-bottom:1px solid var(--border);
+}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--amber-dim);border:1px solid rgba(240,168,64,.25);
+  border-radius:100px;padding:3px 12px;
+  font-family:var(--font-m);font-size:.6rem;color:var(--amber);
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px;
+}
+.hero-tag::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--amber);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.hero-title{font-family:var(--font-d);font-size:1.35rem;font-weight:800;color:#fff;letter-spacing:-.02em;line-height:1.15}
+.hero-title .grad{background:linear-gradient(100deg,var(--amber),var(--amber2) 40%,var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+/* ── Furniture tabs ── */
+.ftab-bar{display:flex;gap:5px;padding:14px 16px 0;flex-shrink:0}
+.ftab{
+  flex:1;padding:9px 4px;
+  background:var(--bg4);border:1px solid var(--border);border-radius:10px;
+  color:var(--text3);cursor:pointer;
+  font-family:var(--font-d);font-size:.7rem;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .18s;
+}
+.ftab .fi{font-size:1.15rem}
+.ftab:hover:not(.active){border-color:var(--border2);color:var(--text2)}
+.ftab.active{background:var(--amber-dim);border-color:rgba(240,168,64,.45);color:var(--amber)}
+
+/* ── Section label ── */
+.sec{
+  font-family:var(--font-m);font-size:.58rem;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--text3);
+  display:flex;align-items:center;gap:8px;margin:16px 16px 10px;
+}
+.sec::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Panel ── */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin:0 12px 10px;padding:16px}
+.panel-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.p-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0}
+.p-icon.amber{background:var(--amber-dim);border:1px solid rgba(240,168,64,.2)}
+.p-icon.teal{background:var(--teal-dim);border:1px solid rgba(62,201,191,.2)}
+.p-title{font-family:var(--font-d);font-size:.82rem;font-weight:700;color:#e0e5f0}
+
+/* ── Btn group ── */
+.sel-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.sel-lbl{font-family:var(--font-m);font-size:.58rem;color:var(--text3);letter-spacing:.08em}
+.btn-group{display:flex;gap:4px;flex-wrap:wrap}
+.btn-group button{
+  background:var(--bg4);border:1px solid var(--border);border-radius:6px;
+  color:var(--text3);cursor:pointer;font-family:var(--font-m);font-size:.62rem;
+  padding:4px 10px;transition:all .15s;white-space:nowrap
+}
+.btn-group button:hover{border-color:var(--amber);color:var(--amber)}
+.btn-group button.active{background:var(--amber-dim);border-color:rgba(240,168,64,.5);color:var(--amber)}
+
+/* ── Toggle ── */
+.toggle-wrap{display:flex;align-items:center;gap:8px}
+.toggle{position:relative;width:32px;height:17px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-track{position:absolute;inset:0;background:var(--bg4);border:1px solid var(--border2);border-radius:8px;transition:all .2s}
+.toggle input:checked+.toggle-track{background:rgba(240,168,64,.18);border-color:rgba(240,168,64,.5)}
+.toggle-thumb{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--text3);transition:left .2s,background .2s}
+.toggle input:checked~.toggle-thumb{left:17px;background:var(--amber)}
+.toggle-text{font-family:var(--font-m);font-size:.62rem;color:var(--text3)}
+
+/* ── Params ── */
+.param{margin-bottom:13px}.param:last-child{margin-bottom:0}
+.param-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.param-lbl{font-size:.72rem;color:#8a9ab8}
+.param-lbl em{font-style:normal;font-size:.58rem;color:var(--text3);margin-left:3px}
+.param-val{font-family:var(--font-m);font-size:.74rem;color:var(--amber);min-width:54px;text-align:right;display:flex;align-items:center;gap:3px}
+.lock-btn{background:none;border:none;cursor:pointer;font-size:.68rem;padding:0 2px;opacity:.18;transition:opacity .15s;color:var(--amber);line-height:1}
+.lock-btn.locked{opacity:.9}.lock-btn:hover{opacity:.5}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--border2);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--amber);cursor:pointer;box-shadow:0 0 0 3px rgba(240,168,64,.12);transition:transform .1s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.3);box-shadow:0 0 0 6px rgba(240,168,64,.18)}
+.teal-range::-webkit-slider-thumb{background:var(--teal)!important;box-shadow:0 0 0 3px rgba(62,201,191,.12)!important}
+hr.div{border:none;border-top:1px solid var(--border);margin:12px 0}
+
+/* ── AI Panel ── */
+.ai-panel{background:linear-gradient(160deg,#0c1a1a 0%,var(--bg2) 100%);border-color:rgba(62,201,191,.15)}
+.ai-panel .p-title{color:var(--teal)}
+.weight-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.wlbl{font-family:var(--font-m);font-size:.64rem;color:#5a8a84;width:42px;flex-shrink:0}
+.wval{font-family:var(--font-m);font-size:.68rem;color:var(--teal);width:30px;text-align:right;flex-shrink:0}
+.weights-note{font-family:var(--font-m);font-size:.58rem;color:var(--text3);text-align:center;margin-bottom:14px}
+.lock-summary{background:var(--bg4);border:1px solid var(--border);border-radius:7px;padding:8px 12px;margin-bottom:12px;min-height:32px}
+.lock-summary-lbl{font-family:var(--font-m);font-size:.58rem;color:var(--text3);display:block;margin-bottom:5px}
+.lock-chips{display:flex;flex-wrap:wrap;gap:4px}
+.lock-chip{background:var(--amber-dim);border:1px solid rgba(240,168,64,.2);border-radius:4px;padding:2px 7px;font-family:var(--font-m);font-size:.58rem;color:var(--amber)}
+.opt-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:12px;background:var(--teal-dim);border:1px solid rgba(62,201,191,.4);border-radius:9px;
+  color:var(--teal);font-family:var(--font-d);font-size:.85rem;font-weight:700;cursor:pointer;
+  transition:all .2s;letter-spacing:.03em;position:relative;overflow:hidden
+}
+.opt-btn:hover:not(:disabled){background:rgba(62,201,191,.1);border-color:rgba(62,201,191,.7);box-shadow:0 0 18px rgba(62,201,191,.1)}
+.opt-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── Results ── */
+.results-grid{display:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.results-grid.visible{display:grid}
+.score-panel,.chart-panel{background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:12px}
+.sp-title,.cp-title{font-family:var(--font-m);font-size:.58rem;color:var(--text3);letter-spacing:.08em;margin-bottom:10px;display:flex;justify-content:space-between}
+.cp-title span{color:var(--teal)}
+.score-row{display:flex;align-items:center;gap:7px;margin-bottom:8px}.score-row:last-child{margin-bottom:0}
+.sname{font-family:var(--font-m);font-size:.62rem;color:#5a8a84;width:38px;flex-shrink:0}
+.sbar-wrap{flex:1;height:3px;background:rgba(255,255,255,.04);border-radius:2px;overflow:hidden}
+.sbar{height:100%;border-radius:2px;background:var(--teal);width:0%;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.spct{font-family:var(--font-m);font-size:.65rem;color:var(--teal);width:28px;text-align:right}
+svg.path-chart{width:100%;height:82px;background:var(--bg);border-radius:5px;margin-top:6px}
+
+/* ── Viewport overlays ── */
+.vp-badge{
+  position:absolute;top:14px;left:14px;
+  background:rgba(8,10,15,.75);backdrop-filter:blur(8px);
+  border:1px solid var(--border);border-radius:8px;
+  padding:6px 12px;display:flex;align-items:center;gap:7px;
+}
+.vp-badge span{font-family:var(--font-m);font-size:.6rem;color:var(--text2);letter-spacing:.05em}
+.vp-controls{position:absolute;bottom:14px;right:14px;display:flex;gap:6px}
+.vp-btn{
+  background:rgba(8,10,15,.75);backdrop-filter:blur(8px);
+  border:1px solid var(--border);border-radius:7px;
+  color:var(--text3);cursor:pointer;font-family:var(--font-m);font-size:.62rem;
+  padding:6px 11px;transition:all .15s;
+}
+.vp-btn:hover,.vp-btn.active{border-color:var(--amber);color:var(--amber)}
+.hint{
+  position:absolute;bottom:14px;left:14px;
+  font-family:var(--font-m);font-size:.58rem;color:var(--text3);letter-spacing:.05em;
+}
+
+/* ── 工位标签 ── */
+#workstation-label{
+  position:absolute;pointer-events:none;display:none;
+  background:rgba(6,9,16,.82);backdrop-filter:blur(10px);
+  border:1px solid rgba(62,201,191,.28);border-radius:10px;
+  padding:11px 15px;min-width:168px;
+  transform:translate(-50%,-50%);
+  box-shadow:0 4px 24px rgba(62,201,191,.08);
+}
+.wl-header{
+  display:flex;align-items:center;gap:7px;margin-bottom:10px;
+  border-bottom:1px solid rgba(62,201,191,.14);padding-bottom:8px;
+}
+.wl-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);flex-shrink:0;animation:pulse 2s infinite}
+.wl-title{font-family:var(--font-d);font-size:.75rem;font-weight:700;color:var(--teal);letter-spacing:.03em}
+.wl-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.wl-row:last-child{margin-bottom:0}
+.wl-icon{font-size:.68rem;width:16px;text-align:center;flex-shrink:0}
+.wl-text{font-family:var(--font-m);font-size:.6rem;color:var(--text2);flex:1}
+.wl-badge{
+  font-family:var(--font-m);font-size:.52rem;
+  background:var(--teal-dim);border:1px solid rgba(62,201,191,.22);
+  border-radius:3px;padding:1px 5px;color:var(--teal);
+}
+.wl-connector{
+  position:absolute;width:2px;height:36px;background:linear-gradient(180deg,rgba(62,201,191,.55),transparent);
+  top:100%;left:50%;transform:translateX(-50%);
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════ SIDEBAR ════════════════ -->
+<div id="sidebar">
+
+  <div class="sidebar-head">
+    <div class="hero-tag">Three.js · 全网页建模</div>
+    <div class="hero-title">参数化家具工坊<br><span class="grad">AI 多目标路径优选</span></div>
+  </div>
+
+  <!-- 家具类型 -->
+  <div class="ftab-bar">
+    <button class="ftab active" data-type="stool"><div class="fi">🪑</div><div>圆凳</div></button>
+    <button class="ftab" data-type="egg"><div class="fi">🥚</div><div>蛋壳椅</div></button>
+    <button class="ftab" data-type="windsor"><div class="fi">🪑</div><div>温莎椅</div></button>
+  </div>
+
+  <!-- ─── STOOL PANEL ─── -->
+  <div class="ctrl-panel" data-panel="stool">
+    <div class="sec">01 · 造型控制</div>
+    <div class="panel">
+      <div class="sel-row">
+        <span class="sel-lbl">SEAT SHAPE</span>
+        <div class="btn-group" data-group="seat_shape">
+          <button data-val="circle" class="active">○ 圆形</button>
+          <button data-val="square">□ 方形</button>
+          <button data-val="hexagon">⬡ 六边</button>
+        </div>
+      </div>
+      <div class="sel-row">
+        <span class="sel-lbl">LEG STYLE</span>
+        <div class="btn-group" data-group="leg_style">
+          <button data-val="straight">| 直腿</button>
+          <button data-val="flared" class="active">/ 外张</button>
+          <button data-val="curved">) 弧腿</button>
+        </div>
+      </div>
+      <div class="sel-row">
+        <span class="sel-lbl">STRETCHER</span>
+        <div class="toggle-wrap">
+          <label class="toggle"><input type="checkbox" id="s_has_stretcher"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+          <span class="toggle-text" id="stretcher_txt">关闭</span>
+        </div>
+      </div>
+      <div id="stretcher_sub" style="display:none;margin-top:8px">
+        <div class="param">
+          <div class="param-hd"><span class="param-lbl">横撑高度<em>Stretcher H</em></span><span class="param-val" id="v_stretcher_height">0.60 m</span></div>
+          <input type="range" id="s_stretcher_height" min="0.20" max="1.50" step="0.05" value="0.60">
+        </div>
+        <div class="param">
+          <div class="param-hd"><span class="param-lbl">横撑粗细<em>Stretcher R</em></span><span class="param-val" id="v_stretcher_radius">0.030 m</span></div>
+          <input type="range" id="s_stretcher_radius" min="0.010" max="0.060" step="0.002" value="0.030">
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">02 · 尺寸参数</div>
+    <div class="panel">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面半径<em>Seat Radius</em></span>
+          <span class="param-val"><span id="v_seat_radius">0.75 m</span><button class="lock-btn locked" id="lock_seat_radius" onclick="toggleLock('seat_radius')">🔒</button></span></div>
+        <input type="range" id="s_seat_radius" min="0.30" max="1.30" step="0.02" value="0.75">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面厚度<em>Seat Thickness</em></span>
+          <span class="param-val"><span id="v_seat_thickness">0.100 m</span><button class="lock-btn" id="lock_seat_thickness" onclick="toggleLock('seat_thickness')">🔒</button></span></div>
+        <input type="range" id="s_seat_thickness" min="0.05" max="0.25" step="0.01" value="0.10">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面高度<em>Seat Height</em></span>
+          <span class="param-val"><span id="v_seat_height">1.80 m</span><button class="lock-btn locked" id="lock_seat_height" onclick="toggleLock('seat_height')">🔒</button></span></div>
+        <input type="range" id="s_seat_height" min="0.80" max="2.80" step="0.05" value="1.80">
+      </div>
+      <hr class="div">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">腿数量<em>Num Legs</em></span>
+          <span class="param-val"><span id="v_num_legs">3</span><button class="lock-btn locked" id="lock_num_legs" onclick="toggleLock('num_legs')">🔒</button></span></div>
+        <input type="range" id="s_num_legs" min="2" max="6" step="1" value="3">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">腿截面半径<em>Leg Radius</em></span>
+          <span class="param-val"><span id="v_leg_radius">0.060 m</span><button class="lock-btn" id="lock_leg_radius" onclick="toggleLock('leg_radius')">🔒</button></span></div>
+        <input type="range" id="s_leg_radius" min="0.02" max="0.15" step="0.005" value="0.060">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">底部外撑<em>Leg Spread</em></span>
+          <span class="param-val"><span id="v_leg_spread">0.25 m</span><button class="lock-btn" id="lock_leg_spread" onclick="toggleLock('leg_spread')">🔒</button></span></div>
+        <input type="range" id="s_leg_spread" min="0.00" max="0.65" step="0.02" value="0.25">
+      </div>
+    </div>
+  </div><!-- /stool -->
+
+  <!-- ─── EGG PANEL ─── -->
+  <div class="ctrl-panel" data-panel="egg" style="display:none">
+    <div class="sec">01 · 壳体尺寸</div>
+    <div class="panel">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">壳宽（X半径）<em>Egg Width</em></span><span class="param-val" id="v_egg_width">0.65 m</span></div>
+        <input type="range" id="s_egg_width" min="0.35" max="0.95" step="0.02" value="0.65">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">壳深（Z半径）<em>Egg Depth</em></span><span class="param-val" id="v_egg_depth">0.70 m</span></div>
+        <input type="range" id="s_egg_depth" min="0.35" max="0.95" step="0.02" value="0.70">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">壳高（Y半径）<em>Egg Tall</em></span>
+          <span class="param-val"><span id="v_egg_tall">0.88 m</span><button class="lock-btn" id="lock_egg_tall" onclick="toggleLock('egg_tall')">🔒</button></span></div>
+        <input type="range" id="s_egg_tall" min="0.50" max="1.20" step="0.02" value="0.88">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">前开口角<em>Open Angle</em></span><span class="param-val" id="v_open_angle">110°</span></div>
+        <input type="range" id="s_open_angle" min="60" max="160" step="2" value="110">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">坐垫厚度<em>Cushion</em></span><span class="param-val" id="v_cushion_thickness">0.080 m</span></div>
+        <input type="range" id="s_cushion_thickness" min="0.04" max="0.18" step="0.01" value="0.08">
+      </div>
+    </div>
+    <div class="sec">02 · 基座参数</div>
+    <div class="panel">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面高度<em>Seat Height</em></span>
+          <span class="param-val"><span id="v_egg_seat_height">1.15 m</span><button class="lock-btn" id="lock_egg_seat_height" onclick="toggleLock('seat_height')">🔒</button></span></div>
+        <input type="range" id="s_seat_height_egg" min="0.70" max="1.60" step="0.05" value="1.15">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">底盘半径<em>Base Radius</em></span>
+          <span class="param-val"><span id="v_base_radius">0.46 m</span><button class="lock-btn" id="lock_base_radius" onclick="toggleLock('base_radius')">🔒</button></span></div>
+        <input type="range" id="s_base_radius" min="0.25" max="0.70" step="0.02" value="0.46">
+      </div>
+    </div>
+  </div><!-- /egg -->
+
+  <!-- ─── WINDSOR PANEL ─── -->
+  <div class="ctrl-panel" data-panel="windsor" style="display:none">
+    <div class="sec">01 · 座面 &amp; 靠背</div>
+    <div class="panel">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面半径<em>Seat Radius</em></span>
+          <span class="param-val"><span id="v_w_seat_radius">0.28 m</span><button class="lock-btn locked" id="lock_w_seat_radius" onclick="toggleLock('seat_radius')">🔒</button></span></div>
+        <input type="range" id="s_w_seat_radius" min="0.18" max="0.42" step="0.01" value="0.28">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">座面高度<em>Seat Height</em></span>
+          <span class="param-val"><span id="v_w_seat_height">1.10 m</span><button class="lock-btn" id="lock_w_seat_height" onclick="toggleLock('seat_height')">🔒</button></span></div>
+        <input type="range" id="s_w_seat_height" min="0.70" max="1.50" step="0.05" value="1.10">
+      </div>
+      <hr class="div">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">弓背高度<em>Bow Height</em></span>
+          <span class="param-val"><span id="v_bow_height">0.55 m</span><button class="lock-btn" id="lock_bow_height" onclick="toggleLock('bow_height')">🔒</button></span></div>
+        <input type="range" id="s_bow_height" min="0.25" max="0.85" step="0.02" value="0.55">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">弓脚半宽<em>Bow Width</em></span>
+          <span class="param-val"><span id="v_bow_width">0.26 m</span><button class="lock-btn" id="lock_bow_width" onclick="toggleLock('bow_width')">🔒</button></span></div>
+        <input type="range" id="s_bow_width" min="0.14" max="0.38" step="0.01" value="0.26">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">条撑数量<em>Spindles</em></span>
+          <span class="param-val"><span id="v_spindle_count">7</span><button class="lock-btn" id="lock_spindle_count" onclick="toggleLock('spindle_count')">🔒</button></span></div>
+        <input type="range" id="s_spindle_count" min="3" max="13" step="2" value="7">
+      </div>
+    </div>
+    <div class="sec">02 · 腿 &amp; 撑</div>
+    <div class="panel">
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">腿外张<em>Leg Splay</em></span>
+          <span class="param-val"><span id="v_leg_splay">0.14 m</span><button class="lock-btn" id="lock_leg_splay" onclick="toggleLock('leg_splay')">🔒</button></span></div>
+        <input type="range" id="s_leg_splay" min="0.05" max="0.30" step="0.01" value="0.14">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">腿截面半径<em>Leg Radius</em></span><span class="param-val" id="v_w_leg_radius">0.022 m</span></div>
+        <input type="range" id="s_w_leg_radius" min="0.012" max="0.040" step="0.002" value="0.022">
+      </div>
+      <div class="param">
+        <div class="param-hd"><span class="param-lbl">横撑高度<em>Stretcher H</em></span><span class="param-val" id="v_w_stretcher_height">0.38 m</span></div>
+        <input type="range" id="s_w_stretcher_height" min="0.15" max="0.70" step="0.02" value="0.38">
+      </div>
+    </div>
+  </div><!-- /windsor -->
+
+  <!-- ─── AI 优化 ─── -->
+  <div class="sec" style="margin-top:4px">03 · AI 路径优选</div>
+  <div class="panel ai-panel">
+    <div class="panel-head"><div class="p-icon teal">◎</div><div class="p-title">多目标优化</div></div>
+    <div class="weight-row"><span class="wlbl" id="wlabel0">稳定性</span><input type="range" class="teal-range" id="w_stability"  min="0" max="10" step="1" value="4" style="flex:1"><span class="wval" id="wv_stability">40%</span></div>
+    <div class="weight-row"><span class="wlbl" id="wlabel1">美　观</span><input type="range" class="teal-range" id="w_aesthetics" min="0" max="10" step="1" value="4" style="flex:1"><span class="wval" id="wv_aesthetics">40%</span></div>
+    <div class="weight-row"><span class="wlbl" id="wlabel2">省　料</span><input type="range" class="teal-range" id="w_material"   min="0" max="10" step="1" value="2" style="flex:1"><span class="wval" id="wv_material">20%</span></div>
+    <p class="weights-note">权重自动归一化 · 🔒 锁定参数不参与搜索</p>
+    <div class="lock-summary"><span class="lock-summary-lbl">已锁定参数</span><div class="lock-chips" id="lockChips"></div></div>
+    <button class="opt-btn" id="optBtn"><span class="btn-icon">▶</span>开始 AI 优化</button>
+    <div class="results-grid" id="resultsGrid">
+      <div class="score-panel">
+        <div class="sp-title">分项得分</div>
+        <div class="score-row"><span class="sname">稳定性</span><div class="sbar-wrap"><div class="sbar" id="bar_stability"></div></div><span class="spct" id="pct_stability">—</span></div>
+        <div class="score-row"><span class="sname">美观</span><div class="sbar-wrap"><div class="sbar" id="bar_aesthetics"></div></div><span class="spct" id="pct_aesthetics">—</span></div>
+        <div class="score-row"><span class="sname" id="dim3lbl">省料</span><div class="sbar-wrap"><div class="sbar" id="bar_material"></div></div><span class="spct" id="pct_material">—</span></div>
+      </div>
+      <div class="chart-panel">
+        <div class="cp-title">优化路径<span id="scoreDisplay">—</span></div>
+        <svg class="path-chart" viewBox="0 0 320 82" preserveAspectRatio="none">
+          <line x1="0" y1="20" x2="320" y2="20" stroke="#1a2a28" stroke-width="1"/>
+          <line x1="0" y1="41" x2="320" y2="41" stroke="#1a2a28" stroke-width="1"/>
+          <line x1="0" y1="62" x2="320" y2="62" stroke="#1a2a28" stroke-width="1"/>
+          <line id="phaseDiv" x1="200" y1="0" x2="200" y2="82" stroke="#1a3535" stroke-width="1" stroke-dasharray="3,3"/>
+          <text x="100" y="10" fill="#1e3a36" font-size="7" text-anchor="middle" font-family="monospace">PHASE 1</text>
+          <text x="260" y="10" fill="#1e3a36" font-size="7" text-anchor="middle" font-family="monospace">PHASE 2</text>
+          <defs><linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#3ec9bf" stop-opacity=".5"/>
+            <stop offset="62%" stop-color="#3ec9bf"/><stop offset="100%" stop-color="#9b7ff0"/>
+          </linearGradient></defs>
+          <polyline id="pathLine" points="" fill="none" stroke="url(#lg)" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <div style="height:20px"></div>
+
+</div><!-- /sidebar -->
+
+<!-- ════════════════ VIEWPORT ════════════════ -->
+<div id="viewport">
+  <canvas id="canvas"></canvas>
+
+  <!-- 左上标签 -->
+  <div class="vp-badge">
+    <span style="color:var(--teal)">●</span>
+    <span id="vpLabel">STOOL · Three.js</span>
+  </div>
+
+  <!-- 工位标签 -->
+  <div id="workstation-label">
+    <div class="wl-connector"></div>
+    <div class="wl-header">
+      <div class="wl-dot"></div>
+      <span class="wl-title">机器人专属工位</span>
+    </div>
+    <div class="wl-row"><span class="wl-icon">⚡</span><span class="wl-text">无线充电接口</span><span class="wl-badge">✓</span></div>
+    <div class="wl-row"><span class="wl-icon">📐</span><span class="wl-text">人形尺度适配</span><span class="wl-badge">✓</span></div>
+    <div class="wl-row"><span class="wl-icon">🤖</span><span class="wl-text">负重 &lt; 80 kg</span><span class="wl-badge">额定</span></div>
+    <div class="wl-row"><span class="wl-icon">🔩</span><span class="wl-text">温莎榫卯结构</span><span class="wl-badge">强化</span></div>
+  </div>
+
+  <!-- 右下按钮 -->
+  <div class="vp-controls">
+    <button class="vp-btn active" id="toggleRotate">⟳ auto rotate</button>
+    <button class="vp-btn" id="toggleArm">⚡ 充电臂</button>
+    <button class="vp-btn" id="toggleWire">wireframe</button>
+    <button class="vp-btn" id="resetCam">reset cam</button>
+  </div>
+
+  <!-- 左下提示 -->
+  <div class="hint">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/controls/OrbitControls.js"></script>
+<script src="builders.js?v=3"></script>
+<script src="optimizer.js?v=3"></script>
+<script src="app.js?v=3"></script>
+
+<script>
+// 蛋壳椅 seat_height 需要特殊处理（共享 id 名不同）
+document.getElementById('s_seat_height_egg')?.addEventListener('input', function() {
+  curParams.seat_height = +this.value;
+  document.getElementById('v_egg_seat_height').textContent = parseFloat(this.value).toFixed(2) + ' m';
+  scheduleRebuild();
+});
+// Windsor 有自己的 seat_radius / seat_height / leg_radius 滑块别名
+['w_seat_radius','w_seat_height','w_leg_radius','w_stretcher_height'].forEach(key => {
+  const el = document.getElementById('s_' + key);
+  if (!el) return;
+  const realKey = key.replace(/^w_/, '');
+  el.addEventListener('input', function() {
+    curParams[realKey] = +this.value;
+    const disp = document.getElementById('v_' + key);
+    if (disp) disp.textContent = fmtVal(realKey, +this.value);
+    scheduleRebuild();
+  });
+});
+// 更新 VP 标签
+const typeNames = { stool:'STOOL', egg:'EGG CHAIR', windsor:'WINDSOR' };
+document.querySelectorAll('.ftab').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('vpLabel').textContent = typeNames[b.dataset.type] + ' · Three.js';
+}));
+// 初始化锁定芯片显示
+renderLockChips();
+</script>
+</body>
+</html>
